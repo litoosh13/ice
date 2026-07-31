@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Vault</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; background: #0f1115; color: #e6e6e6; }
+  h1 { font-size: 1.4rem; }
+  input, button { font-size: 1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid #333; }
+  input { background: #1a1c22; color: #eee; width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+  button { background: #2d6cdf; color: white; border: none; cursor: pointer; }
+  button:hover { background: #1e56b8; }
+  #login, #app { display: none; }
+  .file-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #22252c; }
+  .file-name { word-break: break-all; }
+  .actions button { margin-left: 6px; padding: 4px 8px; font-size: 0.85rem; }
+  #status { color: #999; font-size: 0.9rem; margin-top: 8px; }
+  #error { color: #ff6b6b; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>🔒 Vault Login</h1>
+  <input type="password" id="passwordInput" placeholder="Enter vault password" />
+  <button onclick="login()">Unlock</button>
+  <div id="error"></div>
+</div>
+
+<div id="app">
+  <h1>🗄️ Vault</h1>
+  <input type="file" id="fileInput" />
+  <button onclick="uploadFile()">Upload</button>
+  <div id="status"></div>
+  <hr style="border-color:#22252c; margin: 20px 0;">
+  <div id="fileList"></div>
+</div>
+
+<script>
+const WORKER_URL = "https://ice-vault.schema-vector-for-train.workers.dev"; // <-- your Worker URL
+let VAULT_PASSWORD = "";
+
+function login() {
+  VAULT_PASSWORD = document.getElementById("passwordInput").value;
+  document.getElementById("error").textContent = "";
+  loadFiles(true);
+}
+
+async function apiFetch(path, options = {}) {
+  options.headers = { ...(options.headers || {}), "X-Vault-Password": VAULT_PASSWORD };
+  const res = await fetch(WORKER_URL + path, options);
+  if (res.status === 401) throw new Error("unauthorized");
+  return res;
+}
+
+async function loadFiles(isLoginAttempt = false) {
+  try {
+    const res = await apiFetch("/files");
+    const data = await res.json();
+    if (isLoginAttempt) {
+      document.getElementById("login").style.display = "none";
+      document.getElementById("app").style.display = "block";
+      sessionStorage.setItem("vault_pw", VAULT_PASSWORD);
+    }
+    renderFiles(data.files);
+  } catch (e) {
+    if (isLoginAttempt) {
+      document.getElementById("error").textContent = "Wrong password or connection error.";
+    }
+  }
+}
+
+function renderFiles(files) {
+  const container = document.getElementById("fileList");
+  if (!files.length) {
+    container.innerHTML = "<p style='color:#777'>No files yet.</p>";
+    return;
+  }
+  container.innerHTML = files.map(f => `
+    <div class="file-row">
+      <span class="file-name">${f.name} <small style="color:#777">(${(f.size/1024).toFixed(1)} KB)</small></span>
+      <span class="actions">
+        <button onclick="downloadFile('${f.id}', '${f.name}')">Download</button>
+        <button onclick="deleteFile('${f.id}')" style="background:#a83232">Delete</button>
+      </span>
+    </div>
+  `).join("");
+}
+
+async function uploadFile() {
+  const input = document.getElementById("fileInput");
+  if (!input.files.length) return;
+  const status = document.getElementById("status");
+  status.textContent = "Uploading...";
+  const formData = new FormData();
+  formData.append("file", input.files[0]);
+  try {
+    const res = await apiFetch("/upload", { method: "POST", body: formData });
+    const data = await res.json();
+    if (data.success) {
+      status.textContent = "Uploaded.";
+      input.value = "";
+      loadFiles();
+    } else {
+      status.textContent = "Upload failed: " + (data.error || "unknown error");
+    }
+  } catch (e) {
+    status.textContent = "Upload failed.";
+  }
+}
+
+async function downloadFile(id, name) {
+  const res = await apiFetch("/download?id=" + id);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function deleteFile(id) {
+  if (!confirm("Delete this file?")) return;
+  await apiFetch("/delete?id=" + id, { method: "DELETE" });
+  loadFiles();
+}
+
+// Auto-login if password remembered for this browser tab session
+window.onload = () => {
+  const saved = sessionStorage.getItem("vault_pw");
+  if (saved) {
+    VAULT_PASSWORD = saved;
+    loadFiles(true);
+  } else {
+    document.getElementById("login").style.display = "block";
+  }
+};
+</script>
+
+</body>
+</html>
