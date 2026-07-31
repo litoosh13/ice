@@ -80,9 +80,12 @@ function renderFiles(files) {
   }
   container.innerHTML = files.map(f => `
     <div class="file-row">
-      <div>
-        <div class="file-name">${f.name} <small style="color:#777">(${(f.size/1024).toFixed(1)} KB)</small></div>
-        ${f.caption ? `<div style="color:#aaa; font-size:0.85rem;">${f.caption}</div>` : ""}
+      <div style="display:flex; align-items:center; gap:10px;">
+        ${f.thumb_file_id ? `<img data-thumb-id="${f.id}" style="width:40px;height:40px;object-fit:cover;border-radius:4px;background:#22252c;" />` : ""}
+        <div>
+          <div class="file-name">${f.name} <small style="color:#777">(${(f.size/1024).toFixed(1)} KB)</small></div>
+          ${f.caption ? `<div style="color:#aaa; font-size:0.85rem;">${f.caption}</div>` : ""}
+        </div>
       </div>
       <span class="actions">
         <button onclick="downloadFile('${f.id}', '${f.name}')">Download</button>
@@ -90,6 +93,16 @@ function renderFiles(files) {
       </span>
     </div>
   `).join("");
+
+  document.querySelectorAll("img[data-thumb-id]").forEach(async (img) => {
+    const id = img.getAttribute("data-thumb-id");
+    try {
+      const res = await apiFetch("/thumb?id=" + id);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      img.src = URL.createObjectURL(blob);
+    } catch (e) { /* no thumbnail, leave placeholder */ }
+  });
 }
 
 async function uploadFile() {
