@@ -5,36 +5,181 @@
 <title>Vault</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; background: #0f1115; color: #e6e6e6; }
-  h1 { font-size: 1.4rem; }
-  input, button { font-size: 1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid #333; }
-  input { background: #1a1c22; color: #eee; width: 100%; box-sizing: border-box; margin-bottom: 10px; }
-  button { background: #2d6cdf; color: white; border: none; cursor: pointer; }
-  button:hover { background: #1e56b8; }
+  :root {
+    --bg: #0b0d12;
+    --surface: #161922;
+    --surface-hover: #1c202b;
+    --border: #262b38;
+    --text: #e8e9ed;
+    --text-dim: #8b8fa3;
+    --accent: #4f7fff;
+    --accent-hover: #3d6ae6;
+    --danger: #e5484d;
+    --danger-hover: #cc3d42;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    max-width: 720px;
+    margin: 48px auto;
+    padding: 0 20px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  h1 {
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
   #login, #app { display: none; }
-  .file-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #22252c; }
-  .file-name { word-break: break-all; }
-  .actions button { margin-left: 6px; padding: 4px 8px; font-size: 0.85rem; }
-  #status { color: #999; font-size: 0.9rem; margin-top: 8px; }
-  #error { color: #ff6b6b; font-size: 0.9rem; }
+
+  #login {
+    max-width: 360px;
+    margin: 80px auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+  }
+  #login h1 { justify-content: center; }
+
+  input[type="password"], input[type="text"] {
+    font-size: 1rem;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-hover);
+    color: var(--text);
+    width: 100%;
+    margin-bottom: 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="password"]:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+
+  input[type="file"] {
+    width: 100%;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px dashed var(--border);
+    background: var(--surface-hover);
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+
+  button {
+    font-size: 0.95rem;
+    font-weight: 500;
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: none;
+    background: var(--accent);
+    color: white;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--accent-hover); }
+
+  .upload-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  #status { color: var(--text-dim); font-size: 0.85rem; margin-top: 8px; }
+  #error { color: var(--danger); font-size: 0.85rem; margin-top: 6px; }
+
+  #fileList { display: flex; flex-direction: column; gap: 10px; }
+
+  .file-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    transition: background 0.15s;
+  }
+  .file-row:hover { background: var(--surface-hover); }
+
+  .file-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .thumb {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 10px;
+    background: var(--surface-hover);
+    flex-shrink: 0;
+  }
+  .thumb-placeholder {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    background: var(--surface-hover);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    flex-shrink: 0;
+  }
+
+  .file-meta { min-width: 0; }
+  .file-name {
+    font-weight: 500;
+    word-break: break-all;
+  }
+  .file-size { color: var(--text-dim); font-size: 0.8rem; font-weight: 400; }
+  .file-caption {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 3px;
+  }
+
+  .actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .actions button { padding: 8px 14px; font-size: 0.85rem; }
+  .btn-danger { background: var(--danger); }
+  .btn-danger:hover { background: var(--danger-hover); }
+
+  .empty-state {
+    text-align: center;
+    color: var(--text-dim);
+    padding: 40px 0;
+  }
 </style>
 </head>
 <body>
 
 <div id="login">
-  <h1>🔒 Vault Login</h1>
+  <h1>🔒 Vault</h1>
   <input type="password" id="passwordInput" placeholder="Enter vault password" />
-  <button onclick="login()">Unlock</button>
+  <button style="width:100%" onclick="login()">Unlock</button>
   <div id="error"></div>
 </div>
 
 <div id="app">
   <h1>🗄️ Vault</h1>
-  <input type="file" id="fileInput" />
-  <input type="text" id="captionInput" placeholder="Optional description..." />
-  <button onclick="uploadFile()">Upload</button>
-  <div id="status"></div>
-  <hr style="border-color:#22252c; margin: 20px 0;">
+
+  <div class="upload-card">
+    <input type="file" id="fileInput" />
+    <input type="text" id="captionInput" placeholder="Optional description..." />
+    <button onclick="uploadFile()">Upload</button>
+    <div id="status"></div>
+  </div>
+
   <div id="fileList"></div>
 </div>
 
@@ -75,22 +220,24 @@ async function loadFiles(isLoginAttempt = false) {
 function renderFiles(files) {
   const container = document.getElementById("fileList");
   if (!files.length) {
-    container.innerHTML = "<p style='color:#777'>No files yet.</p>";
+    container.innerHTML = "<div class='empty-state'>No files yet — upload something above.</div>";
     return;
   }
   container.innerHTML = files.map(f => `
     <div class="file-row">
-      <div style="display:flex; align-items:center; gap:10px;">
-        ${f.thumb_file_id ? `<img data-thumb-id="${f.id}" style="width:40px;height:40px;object-fit:cover;border-radius:4px;background:#22252c;" />` : ""}
-        <div>
-          <div class="file-name">${f.name} <small style="color:#777">(${(f.size/1024).toFixed(1)} KB)</small></div>
-          ${f.caption ? `<div style="color:#aaa; font-size:0.85rem;">${f.caption}</div>` : ""}
+      <div class="file-left">
+        ${f.thumb_file_id
+          ? `<img data-thumb-id="${f.id}" class="thumb" />`
+          : `<div class="thumb-placeholder">📄</div>`}
+        <div class="file-meta">
+          <div class="file-name">${f.name} <span class="file-size">(${(f.size/1024).toFixed(1)} KB)</span></div>
+          ${f.caption ? `<div class="file-caption">${f.caption}</div>` : ""}
         </div>
       </div>
-      <span class="actions">
+      <div class="actions">
         <button onclick="downloadFile('${f.id}', '${f.name}')">Download</button>
-        <button onclick="deleteFile('${f.id}')" style="background:#a83232">Delete</button>
-      </span>
+        <button class="btn-danger" onclick="deleteFile('${f.id}')">Delete</button>
+      </div>
     </div>
   `).join("");
 
