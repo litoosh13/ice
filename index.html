@@ -232,4 +232,175 @@ function switchTab(tab) {
 }
 
 function login() {
-  VAULT_PASSWORD = document.getElementById("passwordInput")
+  VAULT_PASSWORD = document.getElementById("passwordInput").value;
+  document.getElementById("error").textContent = "";
+  loadItems(true);
+}
+
+async function apiFetch(path, options = {}) {
+  options.headers = { ...(options.headers || {}), "X-Vault-Password": VAULT_PASSWORD };
+  const res = await fetch(WORKER_URL + path, options);
+  if (res.status === 401) throw new Error("unauthorized");
+  return res;
+}
+
+async function loadItems(isLoginAttempt = false) {
+  try {
+    const res = await apiFetch("/files");
+    const data = await res.json();
+    if (isLoginAttempt) {
+      document.getElementById("login").style.display = "none";
+      document.getElementById("app").style.display = "block";
+      sessionStorage.setItem("vault_pw", VAULT_PASSWORD);
+    }
+    renderItems(data.files);
+  } catch (e) {
+    if (isLoginAttempt) {
+      document.getElementById("error").textContent = "Wrong password or connection error.";
+    }
+  }
+}
+
+function renderItems(items) {
+  const container = document.getElementById("itemList");
+  if (!items.length) {
+    container.innerHTML = "<div class='empty-state'>Nothing here yet — upload a file or add a note above.</div>";
+    return;
+  }
+
+  // newest first
+  const sorted = [...items].sort((a, b) => b.uploaded_at - a.uploaded_at);
+
+  container.innerHTML = sorted.map(f => {
+    if (f.type === "note") {
+      return `
+        <div class="item-row">
+          <div class="item-left">
+            <div class="thumb-placeholder">📝</div>
+            <div class="item-meta">
+              <div class="note-badge">Note</div>
+              <div class="note-text">${escapeHtml(f.text)}</div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn-danger" onclick="deleteItem('${f.id}')">Delete</button>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="item-row">
+        <div class="item-left">
+          ${f.thumb_file_id
+            ? `<img data-thumb-id="${f.id}" class="thumb" />`
+            : `<div class="thumb-placeholder">📄</div>`}
+          <div class="item-meta">
+            <div class="item-name">${f.name} <span class="item-size">(${(f.size/1024).toFixed(1)} KB)</span></div>
+            ${f.caption ? `<div class="item-caption">${f.caption}</div>` : ""}
+          </div>
+        </div>
+        <div class="actions">
+          <button onclick="downloadFile('${f.id}', '${f.name}')">Download</button>
+          <button class="btn-danger" onclick="deleteItem('${f.id}')">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  document.querySelectorAll("img[data-thumb-id]").forEach(async (img) => {
+    const id = img.getAttribute("data-thumb-id");
+    try {
+      const res = await apiFetch("/thumb?id=" + id);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      img.src = URL.createObjectURL(blob);
+    } catch (e) { /* no thumbnail */ }
+  });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function uploadFile() {
+  const input = document.getElementById("fileInput");
+  const captionInput = document.getElementById("captionInput");
+  if (!input.files.length) return;
+  const status = document.getElementById("status");
+  status.textContent = "Uploading...";
+  const formData = new FormData();
+  formData.append("file", input.files[0]);
+  formData.append("caption", captionInput.value || "");
+  try {
+    const res = await apiFetch("/upload", { method: "POST", body: formData });
+    const data = await res.json();
+    if (data.success) {
+      status.textContent = "Uploaded.";
+      input.value = "";
+      captionInput.value = "";
+      loadItems();
+    } else {
+      status.textContent = "Upload failed: " + (data.error || "unknown error");
+    }
+  } catch (e) {
+    status.textContent = "Upload failed.";
+  }
+}
+
+async function postNote() {
+  const noteInput = document.getElementById("noteInput");
+  const text = noteInput.value.trim();
+  if (!text) return;
+  const status = document.getElementById("noteStatus");
+  status.textContent = "Saving...";
+  try {
+    const res = await apiFetch("/note", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      status.textContent = "Saved.";
+      noteInput.value = "";
+      loadItems();
+    } else {
+      status.textContent = "Failed: " + (data.error || "unknown error");
+    }
+  } catch (e) {
+    status.textContent = "Failed to save note.";
+  }
+}
+
+async function downloadFile(id, name) {
+  const res = await apiFetch("/download?id=" + id);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function deleteItem(id) {
+  if (!confirm("Delete this?")) return;
+  await apiFetch("/delete?id=" + id, { method: "DELETE" });
+  loadItems();
+}
+
+window.onload = () => {
+  const saved = sessionStorage.getItem("vault_pw");
+  if (saved) {
+    VAULT_PASSWORD = saved;
+    loadItems(true);
+  } else {
+    document.getElementById("login").style.display = "block";
+  }
+};
+</script>
+
+</body>
+</html>
