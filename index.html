@@ -31,6 +31,7 @@
 <div id="app">
   <h1>🗄️ Vault</h1>
   <input type="file" id="fileInput" />
+  <input type="text" id="captionInput" placeholder="Optional description..." />
   <button onclick="uploadFile()">Upload</button>
   <div id="status"></div>
   <hr style="border-color:#22252c; margin: 20px 0;">
@@ -79,7 +80,10 @@ function renderFiles(files) {
   }
   container.innerHTML = files.map(f => `
     <div class="file-row">
-      <span class="file-name">${f.name} <small style="color:#777">(${(f.size/1024).toFixed(1)} KB)</small></span>
+      <div>
+        <div class="file-name">${f.name} <small style="color:#777">(${(f.size/1024).toFixed(1)} KB)</small></div>
+        ${f.caption ? `<div style="color:#aaa; font-size:0.85rem;">${f.caption}</div>` : ""}
+      </div>
       <span class="actions">
         <button onclick="downloadFile('${f.id}', '${f.name}')">Download</button>
         <button onclick="deleteFile('${f.id}')" style="background:#a83232">Delete</button>
@@ -90,17 +94,20 @@ function renderFiles(files) {
 
 async function uploadFile() {
   const input = document.getElementById("fileInput");
+  const captionInput = document.getElementById("captionInput");
   if (!input.files.length) return;
   const status = document.getElementById("status");
   status.textContent = "Uploading...";
   const formData = new FormData();
   formData.append("file", input.files[0]);
+  formData.append("caption", captionInput.value || "");
   try {
     const res = await apiFetch("/upload", { method: "POST", body: formData });
     const data = await res.json();
     if (data.success) {
       status.textContent = "Uploaded.";
       input.value = "";
+      captionInput.value = "";
       loadFiles();
     } else {
       status.textContent = "Upload failed: " + (data.error || "unknown error");
@@ -127,7 +134,6 @@ async function deleteFile(id) {
   loadFiles();
 }
 
-// Auto-login if password remembered for this browser tab session
 window.onload = () => {
   const saved = sessionStorage.getItem("vault_pw");
   if (saved) {
